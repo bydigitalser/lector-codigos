@@ -7,35 +7,39 @@
 <title>Lector y compartir códigos</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;font:17px/1.4 system-ui,sans-serif;background:#f2f2f2;color:#111}
-  main{max-width:600px;margin:0 auto;padding:16px}
-  h1{font-size:20px;margin:4px 0 14px}
-  button,select,input{font:inherit;min-height:48px;border-radius:10px}
-  button{width:100%;border:0;background:#1a5fb4;color:#fff;font-weight:600;margin:6px 0}
+  body{margin:0;font:17px/1.35 system-ui,sans-serif;background:#f2f2f2;color:#111}
+  main{max-width:600px;margin:0 auto;padding:10px 12px}
+  h1{font-size:18px;margin:0 0 6px}
+  button,select,input{font:inherit;min-height:46px;border-radius:10px}
+  button{width:100%;border:0;background:#1a5fb4;color:#fff;font-weight:600;margin:4px 0}
   button.sec{background:#fff;color:#1a5fb4;border:2px solid #1a5fb4}
   button:disabled{opacity:.4}
   /* Visor de la cámara con recuadro guía y línea roja para apuntar */
-  #visor{position:relative;display:none;border-radius:10px;overflow:hidden;background:#000}
-  #video{width:100%;display:block;max-height:45vh;object-fit:cover}
+  #visor{position:relative;display:none;border-radius:10px;overflow:hidden;background:#000;margin:4px 0}
+  #video{width:100%;display:block;max-height:34vh;object-fit:cover}
   .guia{position:absolute;left:8%;right:8%;top:20%;bottom:20%;border:3px solid rgba(255,255,255,.9);
         border-radius:8px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);pointer-events:none}
   .laser{position:absolute;left:3%;right:3%;top:50%;height:2px;margin-top:-1px;background:#ff2020;
          box-shadow:0 0 8px 2px rgba(255,0,0,.75);animation:latido 1.2s ease-in-out infinite}
-  .aviso{position:absolute;left:0;right:0;bottom:6px;text-align:center;color:#fff;font-size:14px;
+  .aviso{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#fff;font-size:14px;
          text-shadow:0 1px 3px #000;pointer-events:none}
   @keyframes latido{50%{opacity:.3}}
-  .caja{background:#fff;border-radius:12px;padding:12px;margin:12px 0}
-  #lienzo{width:100%;height:auto;display:block;background:#fff}
+  .caja{background:#fff;border-radius:12px;padding:10px;margin:6px 0}
+  /* El código se encoge si hace falta para que todo quepa en la pantalla sin bajar */
+  #lienzo{display:none;max-width:100%;max-height:26vh;width:auto;height:auto;margin:0 auto;background:#fff}
+  #vacio{color:#888;text-align:center;font-size:15px;padding:8px 0}
+  .fila{display:flex;gap:8px;align-items:center}
+  .fila>*{flex:1 1 0;min-width:0;margin:0}
   /* La casilla ocupa todo el ancho y el código salta de línea: siempre se ve entero */
-  .conCopiar{display:flex;gap:8px;align-items:flex-start}
-  #bCopiar{flex:0 0 56px;width:56px;margin:0;padding:0;font-size:22px}
-  #entrada{display:block;flex:1 1 auto;width:100%;min-width:0;min-height:48px;padding:10px;border:1px solid #999;
-           resize:none;overflow:hidden;font-family:ui-monospace,monospace;font-size:18px;
+  .conCopiar{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+  #bCopiar{flex:0 0 52px;width:52px;margin:0;padding:0;font-size:22px}
+  #entrada{display:block;flex:1 1 auto;width:100%;min-width:0;min-height:46px;padding:10px;border:1px solid #999;
+           border-radius:10px;resize:none;overflow:hidden;font-family:ui-monospace,monospace;font-size:18px;
            overflow-wrap:anywhere;word-break:break-all}
-  select{display:block;width:100%;border:1px solid #999;padding:0 6px;margin-top:8px;background:#fff}
-  .etiqueta{font-size:15px;margin:10px 0 0}
-  #estado{min-height:1.4em;color:#555;font-size:15px}
-  .opcion{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:16px}
+  select{display:block;width:100%;border:1px solid #999;padding:0 6px;background:#fff}
+  .etiqueta{font-size:15px;margin:0 0 6px}
+  #estado{min-height:1.35em;color:#555;font-size:15px}
+  .opcion{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;font-size:16px}
   .opcion input{width:24px;height:24px;min-height:0;margin:0}
 </style>
 </head>
@@ -52,26 +56,28 @@
   <div id="estado"></div>
 
   <div class="caja">
+    <div id="vacio">Aquí aparecerá el código</div>
     <canvas id="lienzo"></canvas>
     <label class="opcion"><input type="checkbox" id="verNumero" autocomplete="off"> Mostrar el número debajo</label>
   </div>
 
-  <div class="etiqueta">Compartir como:</div>
-  <select id="tipoArchivo">
-    <option value="png">Imagen PNG (la más nítida)</option>
-    <option value="jpg">Imagen JPG (la más compatible)</option>
-  </select>
-  <button id="bCompartir" disabled>Compartir</button>
+  <div class="fila">
+    <select id="tipoArchivo" aria-label="Tipo de imagen">
+      <option value="png">Imagen PNG</option>
+      <option value="jpg">Imagen JPG</option>
+    </select>
+    <button id="bCompartir" disabled>Compartir</button>
+  </div>
 
   <div class="caja">
-    <div style="font-size:15px;margin-bottom:6px">O escribe el código a mano:</div>
-    <div>
-      <div class="conCopiar">
-        <textarea id="entrada" rows="1" inputmode="text" autocomplete="off" autocapitalize="off"
-                  spellcheck="false" placeholder="Código"></textarea>
-        <button class="sec" id="bCopiar" title="Copiar el número" aria-label="Copiar el número">📋</button>
-      </div>
-      <select id="formato">
+    <div class="etiqueta">O escribe el código a mano:</div>
+    <div class="conCopiar">
+      <textarea id="entrada" rows="1" inputmode="text" autocomplete="off" autocapitalize="off"
+                spellcheck="false" placeholder="Código"></textarea>
+      <button class="sec" id="bCopiar" title="Copiar el número" aria-label="Copiar el número">📋</button>
+    </div>
+    <div class="fila">
+      <select id="formato" aria-label="Formato del código">
         <option value="CODE128">Code 128</option>
         <option value="EAN13">EAN-13</option>
         <option value="EAN8">EAN-8</option>
@@ -80,8 +86,8 @@
         <option value="ITF">ITF</option>
         <option value="QR">Código QR</option>
       </select>
+      <button class="sec" id="bGenerar">Generar</button>
     </div>
-    <button class="sec" id="bGenerar">Generar</button>
   </div>
 </main>
 
@@ -2464,11 +2470,13 @@ var qrcode = function() {
     try {
       if (formato === 'QR') dibujarQR(texto); else dibujarBarras(texto, formato);
       actual = {texto, formato};
+      lienzo.style.display = 'block'; $('vacio').style.display = 'none';
       $('bCompartir').disabled = false;
       estado.textContent = 'Listo: ' + (formato === 'QR' ? 'código QR' : formato);
     } catch (e) {
       actual = null;
       $('bCompartir').disabled = true;
+      lienzo.style.display = 'none'; $('vacio').style.display = 'block';
       estado.textContent = formato === 'QR' ? 'Ese texto es demasiado largo para un código QR.'
                                            : 'Ese código no es válido para el formato ' + formato + '.';
     }
