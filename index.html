@@ -18,7 +18,9 @@
   .caja{background:#fff;border-radius:12px;padding:12px;margin:12px 0}
   #lienzo{width:100%;height:auto;display:block;background:#fff}
   /* La casilla ocupa todo el ancho y el código salta de línea: siempre se ve entero */
-  #entrada{display:block;width:100%;min-height:48px;padding:10px;border:1px solid #999;
+  .conCopiar{display:flex;gap:8px;align-items:flex-start}
+  #bCopiar{flex:0 0 56px;width:56px;margin:0;padding:0;font-size:22px}
+  #entrada{display:block;flex:1 1 auto;width:100%;min-width:0;min-height:48px;padding:10px;border:1px solid #999;
            resize:none;overflow:hidden;font-family:ui-monospace,monospace;font-size:18px;
            overflow-wrap:anywhere;word-break:break-all}
   select{display:block;width:100%;border:1px solid #999;padding:0 6px;margin-top:8px;background:#fff}
@@ -52,8 +54,11 @@
   <div class="caja">
     <div style="font-size:15px;margin-bottom:6px">O escribe el código a mano:</div>
     <div>
-      <textarea id="entrada" rows="1" inputmode="text" autocomplete="off" autocapitalize="off"
-                spellcheck="false" placeholder="Código"></textarea>
+      <div class="conCopiar">
+        <textarea id="entrada" rows="1" inputmode="text" autocomplete="off" autocapitalize="off"
+                  spellcheck="false" placeholder="Código"></textarea>
+        <button class="sec" id="bCopiar" title="Copiar el número" aria-label="Copiar el número">📋</button>
+      </div>
       <select id="formato">
         <option value="CODE128">Code 128</option>
         <option value="EAN13">EAN-13</option>
@@ -204,6 +209,22 @@
   entrada.addEventListener('input', () => { entrada.value = entrada.value.replace(/[\r\n]+/g, ''); ajustarAlto(); });
   entrada.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('bGenerar').click(); } });
 
+  // Copiar el número al portapapeles (solo en el móvil; no sale de él).
+  async function copiar() {
+    const t = entrada.value.trim();
+    if (!t) { estado.textContent = 'No hay ningún número que copiar.'; return; }
+    try {
+      await navigator.clipboard.writeText(t);
+    } catch (e) {                                   // navegadores antiguos
+      entrada.select(); document.execCommand('copy'); entrada.blur();
+    }
+    if (navigator.vibrate) navigator.vibrate(40);
+    estado.textContent = 'Número copiado.';
+    $('bCopiar').textContent = '✔';
+    setTimeout(() => { $('bCopiar').textContent = '📋'; }, 1500);
+  }
+
+  $('bCopiar').onclick = copiar;
   $('bEscanear').onclick = escanear;
   $('bCompartir').onclick = compartir;
   $('verNumero').onchange = () => { if (actual) dibujar(actual.texto, actual.formato); };
