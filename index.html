@@ -38,7 +38,8 @@
   .fila>*{flex:1 1 0;min-width:0;margin:0}
   /* La casilla ocupa todo el ancho y el código salta de línea: siempre se ve entero */
   .conCopiar{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
-  #bCopiar{flex:0 0 52px;width:52px;margin:0;padding:0;font-size:22px}
+  #bCopiar{flex:0 0 52px;width:52px;margin:0;padding:0;font-size:22px;
+           -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
   #entrada{display:block;flex:1 1 auto;width:100%;min-width:0;min-height:46px;padding:10px;border:1px solid #999;
            border-radius:10px;resize:none;overflow:hidden;font-family:ui-monospace,monospace;font-size:18px;
            overflow-wrap:anywhere;word-break:break-all}
@@ -2472,13 +2473,34 @@ var qrcode = function() {
     ponerTexto(visible, MARGEN, lienzo.width - 2 * MARGEN, MARGEN + ALTO, MARGEN);
   }
 
-  function dibujar(texto, formato) {
+  const dibujarUno = (texto, formato) =>
+    formato === 'QR' ? dibujarQR(texto) : dibujarBarras(texto, formato);
+  function copiaDelLienzo() {
+    const c = document.createElement('canvas'); c.width = lienzo.width; c.height = lienzo.height;
+    c.getContext('2d').drawImage(lienzo, 0, 0); return c;
+  }
+
+  // «segundo» (opcional): otro código que va debajo del primero, en la misma imagen.
+  // Cada uno conserva su margen blanco, así que la pistola los lee por separado.
+  function dibujar(texto, formato, segundo = null) {
     try {
-      if (formato === 'QR') dibujarQR(texto); else dibujarBarras(texto, formato);
-      actual = {texto, formato};
+      dibujarUno(texto, formato);
+      if (segundo) {
+        const arriba = copiaDelLienzo();
+        dibujarUno(segundo.texto, segundo.formato);
+        const abajo = copiaDelLienzo();
+        lienzo.width = Math.max(arriba.width, abajo.width);
+        lienzo.height = arriba.height + abajo.height;
+        const ctx = lienzo.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+        ctx.drawImage(arriba, Math.round((lienzo.width - arriba.width) / 2), 0);
+        ctx.drawImage(abajo, Math.round((lienzo.width - abajo.width) / 2), arriba.height);
+      }
+      actual = {texto, formato, segundo};
       lienzo.style.display = 'block'; $('vacio').style.display = 'none';
       $('bCompartir').disabled = false;
-      estado.textContent = 'Listo: ' + (formato === 'QR' ? 'código QR' : formato);
+      estado.textContent = segundo ? 'Listo: 2 códigos en una imagen'
+                                   : 'Listo: ' + (formato === 'QR' ? 'código QR' : formato);
     } catch (e) {
       actual = null;
       $('bCompartir').disabled = true;
@@ -2488,14 +2510,17 @@ var qrcode = function() {
     }
   }
 
+  // Cámara compartida: la abre el botón de escanear y también 📋 al mantenerlo pulsado.
+  let alLeer = null, botonCamara = null, textoBotonCamara = '';
   async function parar() {
     if (flujo) flujo.getTracks().forEach(t => t.stop());
     flujo = null; $('visor').style.display = 'none';
-    $('bEscanear').textContent = '📷 Escanear con la cámara';
+    if (botonCamara) botonCamara.textContent = textoBotonCamara;
+    botonCamara = null; alLeer = null;
   }
 
-  async function escanear() {
-    if (flujo) return parar();
+  async function abrirCamara(boton, textoParar, alLeerCodigo) {
+    if (flujo) { const mismo = boton === botonCamara; await parar(); if (mismo) return; }
     if (!('BarcodeDetector' in window)) {
       estado.textContent = 'Este navegador no puede leer códigos. Usa Chrome, o escribe el código a mano.';
       return;
@@ -2508,8 +2533,8 @@ var qrcode = function() {
     }
     video.srcObject = flujo; $('visor').style.display = 'block';
     await video.play();
-    $('bEscanear').textContent = '✖ Parar cámara';
-    estado.textContent = 'Apunta al código…';
+    botonCamara = boton; textoBotonCamara = boton.textContent; boton.textContent = textoParar;
+    alLeer = alLeerCodigo;
     const detector = new BarcodeDetector({formats: Object.keys(MAPA)});
     const bucle = async () => {
       if (!flujo) return;
@@ -2517,15 +2542,36 @@ var qrcode = function() {
         const r = await detector.detect(video);
         if (r.length) {
           if (navigator.vibrate) navigator.vibrate(80);
-          const f = MAPA[r[0].format] || 'CODE128';
-          $('entrada').value = r[0].rawValue; $('formato').value = f; ajustarAlto();
-          dibujar(r[0].rawValue, f);
-          return parar();
+          const hacer = alLeer;
+          await parar();
+          hacer(r[0].rawValue, MAPA[r[0].format] || 'CODE128');
+          return;
         }
       } catch (e) {}
       setTimeout(bucle, 150);
     };
     bucle();
+  }
+
+  function escanear() {
+    if (botonCamara === $('bEscanear')) { parar(); estado.textContent = ''; return; }
+    estado.textContent = 'Apunta al código…';
+    abrirCamara($('bEscanear'), '✖ Parar cámara', (texto, formato) => {
+      $('entrada').value = texto; $('formato').value = formato; ajustarAlto();
+      dibujar(texto, formato);
+    });
+  }
+
+  // Mantener pulsado 📋: escanear un 2.º código y juntarlo con el actual en una sola imagen.
+  // No se guarda nada: solo sirve para la imagen de este momento.
+  function escanearSegundo() {
+    if (!actual) { estado.textContent = 'Primero escanea o genera el primer código.'; return; }
+    const primero = {texto: actual.texto, formato: actual.formato};
+    estado.textContent = 'Apunta al 2.º código…';
+    abrirCamara($('bCopiar'), '✖', (texto, formato) => {
+      if (texto === primero.texto) { estado.textContent = 'Es el mismo código: escanea otro distinto.'; return; }
+      dibujar(primero.texto, primero.formato, {texto, formato});
+    });
   }
 
   const lienzoABlob = (tipo, calidad) => new Promise(ok => lienzo.toBlob(ok, tipo, calidad));
@@ -2541,11 +2587,14 @@ var qrcode = function() {
     const blob = await tipo.crear();
     // Si el número está oculto, tampoco va en el nombre del archivo ni en el mensaje.
     const ver = $('verNumero').checked;
-    const base = ver ? 'codigo_' + actual.texto.replace(/[^A-Za-z0-9]/g, '') : 'codigo';
+    const textos = actual.segundo ? [actual.texto, actual.segundo.texto] : [actual.texto];
+    const limpio = t => t.replace(/[^A-Za-z0-9]/g, '');
+    const base = ver ? (textos.length > 1 ? 'codigos_' : 'codigo_') + textos.map(limpio).join('_')
+                     : (textos.length > 1 ? 'codigos' : 'codigo');
     const nombre = base + '.' + ext;
     const archivo = new File([blob], nombre, {type: tipo.mime});
     if (navigator.canShare && navigator.canShare({files: [archivo]})) {
-      const datos = ver ? {files: [archivo], text: actual.texto} : {files: [archivo]};
+      const datos = ver ? {files: [archivo], text: textos.join('\n')} : {files: [archivo]};
       try { await navigator.share(datos); }
       catch (e) { /* cancelado por el usuario */ }
     } else {
@@ -2579,10 +2628,28 @@ var qrcode = function() {
   // App instalable y sin conexión: el «service worker» solo guarda los archivos de la app.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  $('bCopiar').onclick = copiar;
+  // 📋: un toque copia el número; mantenerlo pulsado (0,7 s) escanea un 2.º código.
+  const bCopiar = $('bCopiar');
+  let pulsacion = null, fueLarga = false;
+  bCopiar.addEventListener('pointerdown', () => {
+    fueLarga = false;
+    pulsacion = setTimeout(() => {
+      fueLarga = true;
+      if (navigator.vibrate) navigator.vibrate(60);
+      escanearSegundo();
+    }, 700);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+    bCopiar.addEventListener(ev, () => clearTimeout(pulsacion)));
+  bCopiar.addEventListener('contextmenu', e => e.preventDefault());
+  bCopiar.onclick = () => {
+    if (fueLarga) { fueLarga = false; return; }      // ya se abrió la cámara
+    if (botonCamara === bCopiar) { parar(); estado.textContent = ''; return; }
+    copiar();
+  };
   $('bEscanear').onclick = escanear;
   $('bCompartir').onclick = compartir;
-  $('verNumero').onchange = () => { if (actual) dibujar(actual.texto, actual.formato); };
+  $('verNumero').onchange = () => { if (actual) dibujar(actual.texto, actual.formato, actual.segundo); };
   $('bGenerar').onclick = () => {
     const t = entrada.value.trim();
     if (t) dibujar(t, $('formato').value);
