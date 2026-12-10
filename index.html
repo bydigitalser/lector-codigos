@@ -3,8 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#1a5fb4">
+<!-- Seguridad: el navegador bloquea cualquier conexión a otro sitio, aunque algo lo intentara -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Lector y compartir códigos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icono-192.png">
 <style>
   *{box-sizing:border-box}
   body{margin:0;font:17px/1.35 system-ui,sans-serif;background:#f2f2f2;color:#111}
@@ -2569,6 +2575,9 @@ var qrcode = function() {
     $('bCopiar').textContent = '✔';
     setTimeout(() => { $('bCopiar').textContent = '📋'; }, 1500);
   }
+
+  // App instalable y sin conexión: el «service worker» solo guarda los archivos de la app.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   $('bCopiar').onclick = copiar;
   $('bEscanear').onclick = escanear;

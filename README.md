@@ -31,6 +31,9 @@ También permite **escribir un código a mano** y generarlo.
 | Archivo | Qué es |
 |---|---|
 | `index.html` | La app completa: interfaz, lógica y librerías JsBarcode y qrcode-generator integradas |
+| `manifest.webmanifest` | Datos para instalarla como app: nombre, icono, pantalla completa |
+| `sw.js` | *Service worker*: guarda **solo los archivos de la app** para que funcione sin conexión |
+| `icono-192.png`, `icono-512.png`, `icono-maskable-512.png` | Iconos de la app |
 | `README.md` | Este documento |
 
 ## 4. Cómo funciona por dentro
@@ -50,9 +53,9 @@ También permite **escribir un código a mano** y generarlo.
 2. **Add file → Upload files**, subir `index.html` (y este `README.md`) y pulsar **Commit changes**.
 3. **Settings → Pages**: en **Source**, **Deploy from a branch**, rama **main**, carpeta **/ (root)** y **Save**.
 4. Tras un minuto: `https://TU-USUARIO.github.io/lector-codigos/`
-5. En el móvil, con **Chrome**: abrir la dirección y pulsar **⋮ → Añadir a pantalla de inicio**.
+5. En el móvil, con **Chrome**: abrir la dirección y pulsar **⋮ → Instalar app** (o **Añadir a pantalla de inicio**). Se instala con su icono, se abre a pantalla completa y funciona **sin conexión**.
 
-Para actualizarla basta con volver a subir el `index.html` nuevo al repositorio.
+Para actualizarla basta con subir los archivos nuevos. Con conexión, la app carga siempre la última versión; sin conexión, usa la copia guardada. Al cambiar la app conviene subir también el número de versión de `CACHE` en `sw.js` (`lector-codigos-v1` → `v2`…) para que se borre la copia antigua.
 
 ## 6. Uso
 
@@ -72,6 +75,8 @@ Para leerlo después con la pistola, en el móvil que muestre la imagen:
 ## 7. Seguridad y privacidad
 
 - **Sin conexiones externas:** la página no envía datos a ningún sitio. Los códigos no salen del móvil salvo cuando los compartes tú.
+- **Bloqueo por el navegador:** una política de seguridad (`Content-Security-Policy`) obliga al navegador a **bloquear cualquier conexión a otro sitio**, aunque algo lo intentara.
+- **Qué se guarda en el móvil:** solo los archivos de la app (para usarla sin conexión). **Nunca** los códigos, las imágenes generadas ni lo que escribes. Al desinstalar la app, o en **Chrome → Configuración de sitios → Borrar datos**, se borra también esa copia.
 - **Sin dependencias remotas:** las librerías van dentro del archivo, así que nadie puede modificarla desde fuera.
 - **Único permiso: cámara**, concedido solo a esa página. Se revoca en Chrome, en **⋮ → Configuración → Configuración de sitios → Cámara**.
 - **Punto débil: la cuenta de GitHub.** Quien entre en ella podría cambiar la página. Conviene usar una contraseña fuerte (KeePassDX) y la **verificación en dos pasos** (Aegis).
@@ -81,7 +86,7 @@ Para leerlo después con la pistola, en el móvil que muestre la imagen:
 
 ## 8. Limitaciones
 
-- La cámara solo funciona en **Chrome** (o navegadores basados en Chromium) y con **https**. Abriendo el archivo en local, solo funciona la entrada manual.
+- La cámara solo funciona en **Chrome** (o navegadores basados en Chromium) y con **https**. Abriendo el `index.html` como archivo en local no hay garantía de que funcionen la cámara ni compartir; para usarla sin conexión, mejor instalarla como app.
 - Si la **pistola es láser antigua**, puede no leer pantallas aunque el margen sea correcto. En ese caso, hay que imprimir el código o usar una pistola **2D (imager)**.
 - Las pistolas 1D antiguas **no leen códigos QR**, solo códigos de barras. La app lee y redibuja QR, pero para leerlos hace falta una pistola 2D o el propio móvil.
 - En EAN-13 y EAN-8 el último dígito es de control. Si se escribe a mano un número incorrecto, la app avisa de que no es válido.
@@ -100,7 +105,6 @@ Para leerlo después con la pistola, en el móvil que muestre la imagen:
 - Leer varios códigos seguidos y compartirlos todos juntos.
 - Historial de los últimos códigos.
 - Ajuste del tamaño del margen y del grosor de las barras.
-- Icono propio y manifiesto para instalarla como app (PWA).
 
 ---
 
