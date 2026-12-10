@@ -22,7 +22,7 @@ Una página web de un solo archivo (`index.html`) que:
 1. **Escanea** el código con la cámara trasera.
 2. **Detecta el formato** (Code 128, EAN-13, EAN-8, Code 39, UPC-A, ITF).
 3. **Redibuja** el código en blanco y negro puro, con **margen blanco en los 4 lados** y el número debajo.
-4. **Comparte** la imagen PNG con el menú de compartir de Android (WhatsApp, correo, etc.).
+4. **Comparte** el código como imagen PNG, imagen JPG o documento PDF, con el menú de compartir de Android (WhatsApp, correo, etc.).
 
 También permite **escribir un código a mano** y generarlo.
 
@@ -41,7 +41,8 @@ También permite **escribir un código a mano** y generarlo.
 | Lectura | `BarcodeDetector` | API integrada en **Chrome para Android** (Firefox no la tiene) |
 | Dibujo | JsBarcode 3.11.6 (licencia MIT) | Incluida dentro del HTML; no se descarga nada de internet |
 | Margen | `margin: 60` | 60 px de blanco a cada lado y arriba/abajo |
-| Compartir | Web Share API (`navigator.share`) | Abre el menú de compartir de Android; si no está disponible, descarga la imagen |
+| Compartir | Web Share API (`navigator.share`) | Abre el menú de compartir de Android; si no está disponible, descarga el archivo |
+| PDF | Generado a mano, sin librerías | Hoja A4 con el código arriba; barra fina de unos 0,45 mm al imprimir |
 
 ## 5. Instalación (GitHub Pages)
 
@@ -58,7 +59,11 @@ Para actualizarla basta con volver a subir el `index.html` nuevo al repositorio.
 1. Abrir la app desde el icono.
 2. **📷 Escanear con la cámara** y apuntar al código. Vibra al leerlo.
 3. Comprobar el código dibujado. Si no quieres que se vea el número, desmarca **Mostrar el número debajo**.
-4. **Compartir imagen**, después **WhatsApp**, y el contacto.
+4. En **Compartir como**, elegir el tipo de archivo:
+   - **PNG**: la imagen más nítida.
+   - **JPG**: por si alguna app no acepta PNG.
+   - **PDF**: para imprimir. WhatsApp lo envía como documento y **no lo comprime**; las imágenes sí las comprime.
+5. **Compartir**, después **WhatsApp**, y el contacto.
 
 Para leerlo después con la pistola, en el móvil que muestre la imagen:
 - abrir la imagen a **pantalla completa** (no la miniatura del chat);

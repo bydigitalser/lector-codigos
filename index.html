@@ -17,9 +17,12 @@
   #video{width:100%;border-radius:10px;background:#000;display:none;max-height:45vh;object-fit:cover}
   .caja{background:#fff;border-radius:12px;padding:12px;margin:12px 0}
   #lienzo{width:100%;height:auto;display:block;background:#fff}
-  .fila{display:flex;gap:8px;flex-wrap:wrap}
-  .fila input{flex:1 1 180px;min-width:0;padding:0 10px;border:1px solid #999}
-  .fila select{border:1px solid #999;padding:0 6px}
+  /* La casilla ocupa todo el ancho y el código salta de línea: siempre se ve entero */
+  #entrada{display:block;width:100%;min-height:48px;padding:10px;border:1px solid #999;
+           resize:none;overflow:hidden;font-family:ui-monospace,monospace;font-size:18px;
+           overflow-wrap:anywhere;word-break:break-all}
+  select{display:block;width:100%;border:1px solid #999;padding:0 6px;margin-top:8px;background:#fff}
+  .etiqueta{font-size:15px;margin:10px 0 0}
   #estado{min-height:1.4em;color:#555;font-size:15px}
   .opcion{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:16px}
   .opcion input{width:24px;height:24px;min-height:0;margin:0}
@@ -38,12 +41,19 @@
     <label class="opcion"><input type="checkbox" id="verNumero" checked> Mostrar el número debajo</label>
   </div>
 
-  <button id="bCompartir" disabled>Compartir imagen (WhatsApp…)</button>
+  <div class="etiqueta">Compartir como:</div>
+  <select id="tipoArchivo">
+    <option value="png">Imagen PNG (la más nítida)</option>
+    <option value="jpg">Imagen JPG (la más compatible)</option>
+    <option value="pdf">Documento PDF (para imprimir; WhatsApp no lo comprime)</option>
+  </select>
+  <button id="bCompartir" disabled>Compartir (WhatsApp…)</button>
 
   <div class="caja">
     <div style="font-size:15px;margin-bottom:6px">O escribe el código a mano:</div>
-    <div class="fila">
-      <input id="entrada" inputmode="text" autocomplete="off" placeholder="Código">
+    <div>
+      <textarea id="entrada" rows="1" inputmode="text" autocomplete="off" autocapitalize="off"
+                spellcheck="false" placeholder="Código"></textarea>
       <select id="formato">
         <option value="CODE128">Code 128</option>
         <option value="EAN13">EAN-13</option>
@@ -119,7 +129,7 @@
         if (r.length) {
           if (navigator.vibrate) navigator.vibrate(80);
           const f = MAPA[r[0].format] || 'CODE128';
-          $('entrada').value = r[0].rawValue; $('formato').value = f;
+          $('entrada').value = r[0].rawValue; $('formato').value = f; ajustarAlto();
           dibujar(r[0].rawValue, f);
           return parar();
         }
@@ -129,14 +139,54 @@
     bucle();
   }
 
+  const lienzoABlob = (tipo, calidad) => new Promise(ok => lienzo.toBlob(ok, tipo, calidad));
+
+  // PDF de una página A4 con la imagen del código (JPG dentro), hecho a mano: sin librerías.
+  async function hacerPDF() {
+    const jpg = new Uint8Array(await (await lienzoABlob('image/jpeg', 0.95)).arrayBuffer());
+    const w = lienzo.width, h = lienzo.height;
+    const A4w = 595.28, A4h = 841.89, borde = 56.69;        // puntos (20 mm de borde)
+    let esc = 0.15 / 25.4 * 72;                            // 1 px = 0,15 mm (barra fina ≈ 0,45 mm)
+    if (w * esc > A4w - 2 * borde) esc = (A4w - 2 * borde) / w;
+    const iw = (w * esc).toFixed(2), ih = (h * esc).toFixed(2);
+    const px = ((A4w - w * esc) / 2).toFixed(2), py = (A4h - borde - h * esc).toFixed(2);
+    const dibujo = `q ${iw} 0 0 ${ih} ${px} ${py} cm /Im0 Do Q`;
+    const cod = new TextEncoder(), partes = [], pos = [];
+    let largo = 0;
+    const poner = d => { const b = typeof d === 'string' ? cod.encode(d) : d; partes.push(b); largo += b.length; };
+    const objeto = (n, cuerpo) => { pos[n] = largo; poner(`${n} 0 obj\n${cuerpo}\nendobj\n`); };
+    poner('%PDF-1.4\n');
+    objeto(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    objeto(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    objeto(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4w} ${A4h}] ` +
+              '/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+    pos[4] = largo;
+    poner(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB ` +
+          `/BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+    poner(jpg); poner('\nendstream\nendobj\n');
+    objeto(5, `<< /Length ${dibujo.length} >>\nstream\n${dibujo}\nendstream`);
+    const xref = largo;
+    let tabla = 'xref\n0 6\n0000000000 65535 f \n';
+    for (let i = 1; i <= 5; i++) tabla += String(pos[i]).padStart(10, '0') + ' 00000 n \n';
+    poner(tabla + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(partes, {type: 'application/pdf'});
+  }
+
+  const TIPOS = {
+    png: {mime: 'image/png',       crear: () => lienzoABlob('image/png')},
+    jpg: {mime: 'image/jpeg',      crear: () => lienzoABlob('image/jpeg', 0.95)},
+    pdf: {mime: 'application/pdf', crear: hacerPDF}
+  };
+
   async function compartir() {
     if (!actual) return;
-    const blob = await new Promise(ok => lienzo.toBlob(ok, 'image/png'));
+    const ext = $('tipoArchivo').value, tipo = TIPOS[ext];
+    const blob = await tipo.crear();
     // Si el número está oculto, tampoco va en el nombre del archivo ni en el mensaje.
     const ver = $('verNumero').checked;
-    const nombre = ver ? 'codigo_' + actual.texto.replace(/[^A-Za-z0-9]/g, '') + '.png'
-                       : 'codigo.png';
-    const archivo = new File([blob], nombre, {type: 'image/png'});
+    const base = ver ? 'codigo_' + actual.texto.replace(/[^A-Za-z0-9]/g, '') : 'codigo';
+    const nombre = base + '.' + ext;
+    const archivo = new File([blob], nombre, {type: tipo.mime});
     if (navigator.canShare && navigator.canShare({files: [archivo]})) {
       const datos = ver ? {files: [archivo], text: actual.texto} : {files: [archivo]};
       try { await navigator.share(datos); }
@@ -144,15 +194,21 @@
     } else {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
-      estado.textContent = 'Tu navegador no permite compartir; se ha descargado la imagen.';
+      estado.textContent = 'Tu navegador no permite compartir; se ha descargado el archivo.';
     }
   }
+
+  // La casilla de texto crece hacia abajo para que el código se vea entero.
+  const entrada = $('entrada');
+  const ajustarAlto = () => { entrada.style.height = 'auto'; entrada.style.height = entrada.scrollHeight + 2 + 'px'; };
+  entrada.addEventListener('input', () => { entrada.value = entrada.value.replace(/[\r\n]+/g, ''); ajustarAlto(); });
+  entrada.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('bGenerar').click(); } });
 
   $('bEscanear').onclick = escanear;
   $('bCompartir').onclick = compartir;
   $('verNumero').onchange = () => { if (actual) dibujar(actual.texto, actual.formato); };
   $('bGenerar').onclick = () => {
-    const t = $('entrada').value.trim();
+    const t = entrada.value.trim();
     if (t) dibujar(t, $('formato').value);
   };
 }
