@@ -57,7 +57,7 @@ Para actualizarla basta con volver a subir el `index.html` nuevo al repositorio.
 
 1. Abrir la app desde el icono.
 2. **📷 Escanear con la cámara** y apuntar al código. Vibra al leerlo.
-3. Comprobar el código dibujado.
+3. Comprobar el código dibujado. Si no quieres que se vea el número, desmarca **Mostrar el número debajo**.
 4. **Compartir imagen**, después **WhatsApp**, y el contacto.
 
 Para leerlo después con la pistola, en el móvil que muestre la imagen:
@@ -71,6 +71,7 @@ Para leerlo después con la pistola, en el móvil que muestre la imagen:
 - **Sin dependencias remotas:** la librería va dentro del archivo, así que nadie puede modificarla desde fuera.
 - **Único permiso: cámara**, concedido solo a esa página. Se revoca en Chrome, en **⋮ → Configuración → Configuración de sitios → Cámara**.
 - **Punto débil: la cuenta de GitHub.** Quien entre en ella podría cambiar la página. Conviene usar una contraseña fuerte (KeePassDX) y la **verificación en dos pasos** (Aegis).
+- **Ocultar el número:** con la casilla **Mostrar el número debajo** desmarcada, el número no aparece en la imagen, ni en el nombre del archivo (`codigo.png`), ni como texto en el mensaje. Ojo: sigue estando dentro de las barras, y cualquiera que escanee la imagen puede leerlo.
 - **WhatsApp** cifra las imágenes de extremo a extremo.
 - **Datos de trabajo:** si los códigos son de clientes (por ejemplo, números de envío), hay que comprobar que la empresa permite compartirlos por WhatsApp.
 
