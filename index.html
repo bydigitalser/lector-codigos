@@ -7,6 +7,8 @@
 <!-- Seguridad: el navegador bloquea cualquier conexión a otro sitio, aunque algo lo intentara -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<!-- Que los buscadores (Google, Bing…) no la muestren ni sigan sus enlaces -->
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
 <title>Lector y compartir códigos</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icono-192.png" type="image/png">
