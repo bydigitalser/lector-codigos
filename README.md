@@ -58,7 +58,7 @@ Para actualizarla basta con volver a subir el `index.html` nuevo al repositorio.
 
 1. Abrir la app desde el icono.
 2. **📷 Escanear con la cámara** y apuntar al código. Vibra al leerlo.
-3. Comprobar el código dibujado. Con el botón **📋**, al lado del número, se copia el número al portapapeles. Si no quieres que se vea el número, desmarca **Mostrar el número debajo**.
+3. Comprobar el código dibujado. Con el botón **📋**, al lado del número, se copia el número al portapapeles. Por defecto el número **no** aparece debajo; para que se vea, marca **Mostrar el número debajo**.
 4. En **Compartir como**, elegir el tipo de archivo:
    - **PNG**: la imagen más nítida.
    - **JPG**: por si alguna app no acepta PNG.
