@@ -19,8 +19,8 @@ Los códigos 1D necesitan una **zona de silencio**: un margen blanco a cada lado
 
 Una página web de un solo archivo (`index.html`) que:
 
-1. **Escanea** el código con la cámara trasera.
-2. **Detecta el formato** (Code 128, EAN-13, EAN-8, Code 39, UPC-A, ITF).
+1. **Escanea** el código con la cámara trasera, con un recuadro y una línea roja para apuntar.
+2. **Detecta el formato** (Code 128, EAN-13, EAN-8, Code 39, UPC-A, ITF y código QR).
 3. **Redibuja** el código en blanco y negro puro, con **margen blanco en los 4 lados** y el número debajo.
 4. **Comparte** el código como imagen PNG o JPG, con el menú de compartir de Android (WhatsApp, correo, etc.).
 
@@ -30,7 +30,7 @@ También permite **escribir un código a mano** y generarlo.
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | La app completa: interfaz, lógica y librería JsBarcode integrada |
+| `index.html` | La app completa: interfaz, lógica y librerías JsBarcode y qrcode-generator integradas |
 | `README.md` | Este documento |
 
 ## 4. Cómo funciona por dentro
@@ -40,6 +40,7 @@ También permite **escribir un código a mano** y generarlo.
 | Cámara | `getUserMedia` | Cámara trasera; solo funciona con **https** |
 | Lectura | `BarcodeDetector` | API integrada en **Chrome para Android** (Firefox no la tiene) |
 | Dibujo | JsBarcode 3.11.6 (licencia MIT) | Incluida dentro del HTML; no se descarga nada de internet |
+| QR | qrcode-generator 2.0.4 (licencia MIT) | Incluida dentro del HTML; margen de 4 módulos y texto debajo en varias líneas si es largo |
 | Margen | `margin: 60` | 60 px de blanco a cada lado y arriba/abajo |
 | Compartir | Web Share API (`navigator.share`) | Abre el menú de compartir de Android; si no está disponible, descarga el archivo |
 
@@ -71,7 +72,7 @@ Para leerlo después con la pistola, en el móvil que muestre la imagen:
 ## 7. Seguridad y privacidad
 
 - **Sin conexiones externas:** la página no envía datos a ningún sitio. Los códigos no salen del móvil salvo cuando los compartes tú.
-- **Sin dependencias remotas:** la librería va dentro del archivo, así que nadie puede modificarla desde fuera.
+- **Sin dependencias remotas:** las librerías van dentro del archivo, así que nadie puede modificarla desde fuera.
 - **Único permiso: cámara**, concedido solo a esa página. Se revoca en Chrome, en **⋮ → Configuración → Configuración de sitios → Cámara**.
 - **Punto débil: la cuenta de GitHub.** Quien entre en ella podría cambiar la página. Conviene usar una contraseña fuerte (KeePassDX) y la **verificación en dos pasos** (Aegis).
 - **Ocultar el número:** con la casilla **Mostrar el número debajo** desmarcada, el número no aparece en la imagen, ni en el nombre del archivo (`codigo.png`), ni como texto en el mensaje. Ojo: sigue estando dentro de las barras, y cualquiera que escanee la imagen puede leerlo.
@@ -82,7 +83,7 @@ Para leerlo después con la pistola, en el móvil que muestre la imagen:
 
 - La cámara solo funciona en **Chrome** (o navegadores basados en Chromium) y con **https**. Abriendo el archivo en local, solo funciona la entrada manual.
 - Si la **pistola es láser antigua**, puede no leer pantallas aunque el margen sea correcto. En ese caso, hay que imprimir el código o usar una pistola **2D (imager)**.
-- Las pistolas 1D antiguas **no leen códigos QR**, solo códigos de barras.
+- Las pistolas 1D antiguas **no leen códigos QR**, solo códigos de barras. La app lee y redibuja QR, pero para leerlos hace falta una pistola 2D o el propio móvil.
 - En EAN-13 y EAN-8 el último dígito es de control. Si se escribe a mano un número incorrecto, la app avisa de que no es válido.
 
 ## 9. Diagnóstico rápido
@@ -103,4 +104,4 @@ Para leerlo después con la pistola, en el móvil que muestre la imagen:
 
 ---
 
-*Licencias: código de la app de uso libre para el autor; JsBarcode © Johan Lindell, licencia MIT.*
+*Licencias: código de la app de uso libre para el autor; JsBarcode © Johan Lindell, licencia MIT; qrcode-generator © Kazuhiko Arase, licencia MIT. «QR Code» es marca registrada de DENSO WAVE.*
