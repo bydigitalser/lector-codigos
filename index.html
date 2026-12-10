@@ -47,6 +47,14 @@
            overflow-wrap:anywhere;word-break:break-all}
   select{display:block;width:100%;border:1px solid #999;padding:0 6px;background:#fff}
   .etiqueta{font-size:15px;margin:0 0 6px}
+  [hidden]{display:none!important}
+  /* 2.º código (al mantener pulsado 📋): su número, con su propio botón de copiar */
+  #segundoTexto{flex:1 1 auto;min-width:0;min-height:46px;padding:10px;border:1px solid #999;border-radius:10px;
+                background:#f7f7f7;font-family:ui-monospace,monospace;font-size:18px;
+                overflow-wrap:anywhere;word-break:break-all}
+  #segundoTexto::before{content:"2.º ";color:#888;font-family:system-ui,sans-serif;font-size:14px}
+  #bCopiar2,#bQuitar2{flex:0 0 52px;width:52px;margin:0;padding:0;font-size:22px}
+  #bQuitar2{font-size:18px}
   #estado{min-height:1.35em;color:#555;font-size:15px}
   .opcion{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;font-size:16px}
   .opcion input{width:24px;height:24px;min-height:0;margin:0}
@@ -84,6 +92,11 @@
       <textarea id="entrada" rows="1" inputmode="text" autocomplete="off" autocapitalize="off"
                 spellcheck="false" placeholder="Código"></textarea>
       <button class="sec" id="bCopiar" title="Copiar el número" aria-label="Copiar el número">📋</button>
+    </div>
+    <div class="conCopiar" id="filaSegundo" hidden>
+      <div id="segundoTexto"></div>
+      <button class="sec" id="bCopiar2" title="Copiar el 2.º número" aria-label="Copiar el 2.º número">📋</button>
+      <button class="sec" id="bQuitar2" title="Quitar el 2.º código" aria-label="Quitar el 2.º código">✖</button>
     </div>
     <div class="fila">
       <select id="formato" aria-label="Formato del código">
@@ -2499,6 +2512,8 @@ var qrcode = function() {
         ctx.drawImage(abajo, Math.round((lienzo.width - abajo.width) / 2), arriba.height);
       }
       actual = {texto, formato, segundo};
+      $('filaSegundo').hidden = !segundo;
+      $('segundoTexto').textContent = segundo ? segundo.texto : '';
       lienzo.style.display = 'block'; $('vacio').style.display = 'none';
       $('bCompartir').disabled = false;
       estado.textContent = segundo ? 'Listo: 2 códigos en una imagen'
@@ -2506,6 +2521,7 @@ var qrcode = function() {
     } catch (e) {
       actual = null;
       $('bCompartir').disabled = true;
+      $('filaSegundo').hidden = true;
       lienzo.style.display = 'none'; $('vacio').style.display = 'block';
       estado.textContent = formato === 'QR' ? 'Ese texto es demasiado largo para un código QR.'
                                            : 'Ese código no es válido para el formato ' + formato + '.';
@@ -2612,20 +2628,21 @@ var qrcode = function() {
   entrada.addEventListener('input', () => { entrada.value = entrada.value.replace(/[\r\n]+/g, ''); ajustarAlto(); });
   entrada.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('bGenerar').click(); } });
 
-  // Copiar el número al portapapeles (solo en el móvil; no sale de él).
-  async function copiar() {
-    const t = entrada.value.trim();
+  // Copiar al portapapeles (solo en el móvil; no sale de él).
+  async function copiarTexto(t, boton) {
     if (!t) { estado.textContent = 'No hay ningún número que copiar.'; return; }
     try {
       await navigator.clipboard.writeText(t);
     } catch (e) {                                   // navegadores antiguos
-      entrada.select(); document.execCommand('copy'); entrada.blur();
+      const tmp = document.createElement('textarea'); tmp.value = t; document.body.appendChild(tmp);
+      tmp.select(); document.execCommand('copy'); tmp.remove();
     }
     if (navigator.vibrate) navigator.vibrate(40);
     estado.textContent = 'Número copiado.';
-    $('bCopiar').textContent = '✔';
-    setTimeout(() => { $('bCopiar').textContent = '📋'; }, 1500);
+    boton.textContent = '✔';
+    setTimeout(() => { boton.textContent = '📋'; }, 1500);
   }
+  const copiar = () => copiarTexto(entrada.value.trim(), $('bCopiar'));
 
   // App instalable y sin conexión: el «service worker» solo guarda los archivos de la app.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -2651,6 +2668,8 @@ var qrcode = function() {
   };
   $('bEscanear').onclick = escanear;
   $('bCompartir').onclick = compartir;
+  $('bCopiar2').onclick = () => actual && actual.segundo && copiarTexto(actual.segundo.texto, $('bCopiar2'));
+  $('bQuitar2').onclick = () => { if (actual) dibujar(actual.texto, actual.formato); };
   $('verNumero').onchange = () => { if (actual) dibujar(actual.texto, actual.formato, actual.segundo); };
   $('bGenerar').onclick = () => {
     const t = entrada.value.trim();
