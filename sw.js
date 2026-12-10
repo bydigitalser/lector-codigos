@@ -1,7 +1,7 @@
 // Guarda SOLO los archivos de la app para que funcione sin conexión.
 // No guarda códigos, imágenes generadas ni ningún dato del usuario.
 // Al cambiar la app, sube el número de versión para que se renueve la copia.
-const CACHE = 'lector-codigos-v5';
+const CACHE = 'lector-codigos-v6';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest',
                   './icono-192.png', './icono-512.png', './icono-maskable-512.png'];
 
