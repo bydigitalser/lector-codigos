@@ -58,6 +58,7 @@
   #estado{min-height:1.35em;color:#555;font-size:15px}
   .opcion{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;font-size:16px}
   .opcion input{width:24px;height:24px;min-height:0;margin:0}
+  .opciones{display:flex;justify-content:center;gap:6px 22px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -75,7 +76,12 @@
   <div class="caja">
     <div id="vacio">Aquí aparecerá el código</div>
     <canvas id="lienzo"></canvas>
-    <label class="opcion"><input type="checkbox" id="verNumero" autocomplete="off"> Mostrar el número debajo</label>
+    <div class="opciones">
+      <label class="opcion"><input type="checkbox" id="verNumero" autocomplete="off">
+        <span id="etiquetaVer1">Mostrar el número debajo</span></label>
+      <label class="opcion" id="opcionVer2" hidden><input type="checkbox" id="verNumero2" autocomplete="off">
+        Número del 2.º</label>
+    </div>
   </div>
 
   <div class="fila">
@@ -2472,7 +2478,7 @@ var qrcode = function() {
     for (let f = 0; f < n; f++)
       for (let c = 0; c < n; c++)
         if (qr.isDark(f, c)) ctx.fillRect(zona + c * m, zona + f * m, m, m);
-    if ($('verNumero').checked) ponerTexto(texto, zona, n * m, lado, zona);
+    if (verAhora) ponerTexto(texto, zona, n * m, lado, zona);
   }
 
   // Código de barras: barras con JsBarcode y el número lo pone ponerTexto().
@@ -2481,15 +2487,19 @@ var qrcode = function() {
     const opciones = {format: formato, width: 3, height: ALTO, margin: MARGEN, flat: true,
                       background: '#ffffff', lineColor: '#000000', displayValue: false};
     JsBarcode(lienzo, texto, opciones);
-    if (!$('verNumero').checked) return;
+    if (!verAhora) return;
     // Texto real del código (en EAN/UPC incluye el dígito de control si no se escribió)
     const datos = {}; JsBarcode(datos, texto, opciones);
     const visible = datos.encodings.map(e => e.text).join('') || texto;
     ponerTexto(visible, MARGEN, lienzo.width - 2 * MARGEN, MARGEN + ALTO, MARGEN);
   }
 
-  const dibujarUno = (texto, formato) =>
-    formato === 'QR' ? dibujarQR(texto) : dibujarBarras(texto, formato);
+  // «verAhora»: si el código que se está dibujando lleva su número debajo.
+  let verAhora = false;
+  const dibujarUno = (texto, formato, ver) => {
+    verAhora = ver;
+    return formato === 'QR' ? dibujarQR(texto) : dibujarBarras(texto, formato);
+  };
   function copiaDelLienzo() {
     const c = document.createElement('canvas'); c.width = lienzo.width; c.height = lienzo.height;
     c.getContext('2d').drawImage(lienzo, 0, 0); return c;
@@ -2499,10 +2509,10 @@ var qrcode = function() {
   // Cada uno conserva su margen blanco, así que la pistola los lee por separado.
   function dibujar(texto, formato, segundo = null) {
     try {
-      dibujarUno(texto, formato);
+      dibujarUno(texto, formato, $('verNumero').checked);
       if (segundo) {
         const arriba = copiaDelLienzo();
-        dibujarUno(segundo.texto, segundo.formato);
+        dibujarUno(segundo.texto, segundo.formato, $('verNumero2').checked);
         const abajo = copiaDelLienzo();
         lienzo.width = Math.max(arriba.width, abajo.width);
         lienzo.height = arriba.height + abajo.height;
@@ -2513,6 +2523,8 @@ var qrcode = function() {
       }
       actual = {texto, formato, segundo};
       $('filaSegundo').hidden = !segundo;
+      $('opcionVer2').hidden = !segundo;
+      $('etiquetaVer1').textContent = segundo ? 'Número del 1.º' : 'Mostrar el número debajo';
       $('segundoTexto').textContent = segundo ? segundo.texto : '';
       lienzo.style.display = 'block'; $('vacio').style.display = 'none';
       $('bCompartir').disabled = false;
@@ -2521,7 +2533,7 @@ var qrcode = function() {
     } catch (e) {
       actual = null;
       $('bCompartir').disabled = true;
-      $('filaSegundo').hidden = true;
+      $('filaSegundo').hidden = true; $('opcionVer2').hidden = true;
       lienzo.style.display = 'none'; $('vacio').style.display = 'block';
       estado.textContent = formato === 'QR' ? 'Ese texto es demasiado largo para un código QR.'
                                            : 'Ese código no es válido para el formato ' + formato + '.';
@@ -2604,11 +2616,14 @@ var qrcode = function() {
     const ext = $('tipoArchivo').value, tipo = TIPOS[ext];
     const blob = await tipo.crear();
     // Si el número está oculto, tampoco va en el nombre del archivo ni en el mensaje.
-    const ver = $('verNumero').checked;
-    const textos = actual.segundo ? [actual.texto, actual.segundo.texto] : [actual.texto];
+    // Solo los números que se ven en la imagen van en el nombre del archivo y en el texto.
+    const textos = [];
+    if ($('verNumero').checked) textos.push(actual.texto);
+    if (actual.segundo && $('verNumero2').checked) textos.push(actual.segundo.texto);
+    const ver = textos.length > 0;
     const limpio = t => t.replace(/[^A-Za-z0-9]/g, '');
-    const base = ver ? (textos.length > 1 ? 'codigos_' : 'codigo_') + textos.map(limpio).join('_')
-                     : (textos.length > 1 ? 'codigos' : 'codigo');
+    const prefijo = actual.segundo ? 'codigos' : 'codigo';
+    const base = ver ? prefijo + '_' + textos.map(limpio).join('_') : prefijo;
     const nombre = base + '.' + ext;
     const archivo = new File([blob], nombre, {type: tipo.mime});
     if (navigator.canShare && navigator.canShare({files: [archivo]})) {
@@ -2670,7 +2685,8 @@ var qrcode = function() {
   $('bCompartir').onclick = compartir;
   $('bCopiar2').onclick = () => actual && actual.segundo && copiarTexto(actual.segundo.texto, $('bCopiar2'));
   $('bQuitar2').onclick = () => { if (actual) dibujar(actual.texto, actual.formato); };
-  $('verNumero').onchange = () => { if (actual) dibujar(actual.texto, actual.formato, actual.segundo); };
+  $('verNumero').onchange = $('verNumero2').onchange =
+    () => { if (actual) dibujar(actual.texto, actual.formato, actual.segundo); };
   $('bGenerar').onclick = () => {
     const t = entrada.value.trim();
     if (t) dibujar(t, $('formato').value);

@@ -62,7 +62,7 @@ Para actualizarla basta con subir los archivos nuevos. Con conexión, la app car
 1. Abrir la app desde el icono.
 2. **📷 Escanear con la cámara** y apuntar al código. Vibra al leerlo.
 3. Comprobar el código dibujado. Con el botón **📋**, al lado del número, se copia el número al portapapeles.
-   - **Dos códigos en una imagen:** mantén pulsado **📋** (menos de un segundo, hasta que vibre), apunta al segundo código y la app junta los dos en la misma imagen, uno debajo del otro, cada uno con su margen blanco. Debajo del primer número aparece el **2.º número con su propio 📋** para copiarlo, y un **✖** para quitarlo y volver a uno solo. No se guarda nada: solo sirve para esa imagen. Por defecto el número **no** aparece debajo; para que se vea, marca **Mostrar el número debajo**.
+   - **Dos códigos en una imagen:** mantén pulsado **📋** (menos de un segundo, hasta que vibre), apunta al segundo código y la app junta los dos en la misma imagen, uno debajo del otro, cada uno con su margen blanco. Debajo del primer número aparece el **2.º número con su propio 📋** para copiarlo, y un **✖** para quitarlo y volver a uno solo. Bajo la imagen salen dos casillas, **Número del 1.º** y **Número del 2.º**, para elegir el número que se ve debajo de cada código; solo los números visibles van en el nombre del archivo y en el texto al compartir. No se guarda nada: solo sirve para esa imagen. Por defecto el número **no** aparece debajo; para que se vea, marca **Mostrar el número debajo**.
 4. En **Compartir como**, elegir el tipo de archivo:
    - **PNG**: la imagen más nítida.
    - **JPG**: por si alguna app no acepta PNG.
