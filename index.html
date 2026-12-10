@@ -2398,44 +2398,71 @@ var qrcode = function() {
   const MAPA = {code_128:'CODE128', ean_13:'EAN13', ean_8:'EAN8', code_39:'CODE39',
                 upc_a:'UPC', itf:'ITF', qr_code:'QR'};
 
-  // QR con zona de silencio de 4 módulos y, si se quiere, el texto debajo (partido en líneas).
+  // Texto debajo del código, tan grande como el ancho del código (máx. 90 px).
+  // Si con 24 px sigue sin caber, se reparte en varias líneas.
+  const FUENTE = 'ui-monospace, "DejaVu Sans Mono", monospace';
+  function medirTexto(ctx, texto, ancho) {
+    ctx.font = '100px ' + FUENTE;
+    let tam = Math.min(90, Math.floor(100 * ancho / ctx.measureText(texto).width));
+    if (tam >= 24) return {tam, lineas: [texto]};
+    tam = 24; ctx.font = tam + 'px ' + FUENTE;
+    const lineas = []; let l = '';
+    for (const c of texto) {
+      if (l && ctx.measureText(l + c).width > ancho) { lineas.push(l); l = ''; }
+      l += c;
+    }
+    if (l) lineas.push(l);
+    return {tam, lineas};
+  }
+
+  // Añade el texto debajo de lo dibujado: «finCodigo» es la y donde acaba el código.
+  function ponerTexto(texto, x0, ancho, finCodigo, margenAbajo) {
+    const copia = document.createElement('canvas');
+    copia.width = lienzo.width; copia.height = finCodigo;
+    copia.getContext('2d').drawImage(lienzo, 0, 0);
+    const ctx = lienzo.getContext('2d');
+    const {tam, lineas} = medirTexto(ctx, texto, ancho);
+    const salto = Math.round(tam * 1.15), sep = Math.round(tam * 0.25);
+    lienzo.height = finCodigo + sep + lineas.length * salto + margenAbajo;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.drawImage(copia, 0, 0);
+    ctx.fillStyle = '#000000'; ctx.font = tam + 'px ' + FUENTE;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    lineas.forEach((t, i) => ctx.fillText(t, x0 + ancho / 2, finCodigo + sep + i * salto));
+  }
+
+  // QR con zona de silencio de 4 módulos.
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   function dibujarQR(texto) {
     const qr = qrcode(0, 'M');
     qr.addData(texto, 'Byte'); qr.make();
     const n = qr.getModuleCount(), m = 8, zona = 4 * m, lado = n * m + 2 * zona;
-    const ctx = lienzo.getContext('2d'), fuente = '24px monospace', alto = 30;
-    let lineas = [];
-    if ($('verNumero').checked) {
-      ctx.font = fuente;
-      let l = '';
-      for (const c of texto) {
-        if (l && ctx.measureText(l + c).width > lado - 2 * m) { lineas.push(l); l = ''; }
-        l += c;
-      }
-      if (l) lineas.push(l);
-    }
-    lienzo.width = lado;
-    lienzo.height = lado + (lineas.length ? lineas.length * alto + zona / 2 : 0);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    lienzo.width = lado; lienzo.height = lado;
+    const ctx = lienzo.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lado, lado);
     ctx.fillStyle = '#000000';
     for (let f = 0; f < n; f++)
       for (let c = 0; c < n; c++)
         if (qr.isDark(f, c)) ctx.fillRect(zona + c * m, zona + f * m, m, m);
-    ctx.font = fuente; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    lineas.forEach((t, i) => ctx.fillText(t, lado / 2, lado + i * alto));
+    if ($('verNumero').checked) ponerTexto(texto, zona, n * m, lado, zona);
+  }
+
+  // Código de barras: barras con JsBarcode y el número lo pone ponerTexto().
+  const MARGEN = 60, ALTO = 140;          // margen blanco (zona de silencio) y alto de barras
+  function dibujarBarras(texto, formato) {
+    const opciones = {format: formato, width: 3, height: ALTO, margin: MARGEN, flat: true,
+                      background: '#ffffff', lineColor: '#000000', displayValue: false};
+    JsBarcode(lienzo, texto, opciones);
+    if (!$('verNumero').checked) return;
+    // Texto real del código (en EAN/UPC incluye el dígito de control si no se escribió)
+    const datos = {}; JsBarcode(datos, texto, opciones);
+    const visible = datos.encodings.map(e => e.text).join('') || texto;
+    ponerTexto(visible, MARGEN, lienzo.width - 2 * MARGEN, MARGEN + ALTO, MARGEN);
   }
 
   function dibujar(texto, formato) {
     try {
-      if (formato === 'QR') dibujarQR(texto); else
-      JsBarcode(lienzo, texto, {
-        format: formato, width: 3, height: 140,
-        margin: 60,               // margen blanco (zona de silencio) en los 4 lados
-        background: '#ffffff', lineColor: '#000000',
-        displayValue: $('verNumero').checked, fontSize: 28, textMargin: 8,
-        flat: !$('verNumero').checked   // sin número: EAN/UPC con barras de igual altura
-      });
+      if (formato === 'QR') dibujarQR(texto); else dibujarBarras(texto, formato);
       actual = {texto, formato};
       $('bCompartir').disabled = false;
       estado.textContent = 'Listo: ' + (formato === 'QR' ? 'código QR' : formato);
