@@ -158,7 +158,10 @@
       <canvas id="fotoQR"></canvas>
       <div id="infoQR"></div>
     </div>
-    <button id="bCompartirCorreo" disabled>Compartir / guardar PNG</button>
+    <div class="fila">
+      <button class="sec" id="bDescargarCorreo" disabled>⬇ Descargar</button>
+      <button id="bCompartirCorreo" disabled>Compartir</button>
+    </div>
     <div id="estadoCorreo" style="min-height:1.35em;color:#555;font-size:15px"></div>
   </section>
 </main>
@@ -2830,22 +2833,34 @@ var qrcode = function() {
       const info = generarFoto(correo, fotoQR);
       fotoActual = correo;
       fotoQR.style.display = 'block'; $('vacioCorreo').style.display = 'none';
-      $('bCompartirCorreo').disabled = false;
+      $('bCompartirCorreo').disabled = false; $('bDescargarCorreo').disabled = false;
       $('infoQR').textContent = 'QR ' + info.n + '×' + info.n + ' módulos, corrección ' + info.nivel +
                                 ', ' + info.esc + ' px por módulo';
       estadoCorreo.textContent = info.aGoogle < 4
         ? 'Aviso: los cuadros quedan pequeños tras la compresión de Google.' : 'Listo.';
     } catch (e) {
-      fotoActual = null; $('bCompartirCorreo').disabled = true;
+      fotoActual = null; $('bCompartirCorreo').disabled = true; $('bDescargarCorreo').disabled = true;
       fotoQR.style.display = 'none'; $('vacioCorreo').style.display = 'block'; $('infoQR').textContent = '';
       estadoCorreo.textContent = e.message.startsWith('code length overflow')
         ? 'Ese texto es demasiado largo para un código QR.' : e.message;
     }
   }
+  async function pngFoto() {
+    const blob = await new Promise(ok => fotoQR.toBlob(ok, 'image/png'));
+    return {blob, nombre: fotoActual.toLowerCase().replace(/[^a-z0-9.\-]/g, '_') + '.png'};
+  }
+  // Guarda el PNG en el teléfono (carpeta Descargas), sin pasar por compartir.
+  async function descargarFoto() {
+    if (!fotoActual) return;
+    const {blob, nombre} = await pngFoto();
+    const a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    estadoCorreo.textContent = 'Descargada: ' + nombre + ' (en la carpeta Descargas).';
+  }
   async function compartirFoto() {
     if (!fotoActual) return;
-    const blob = await new Promise(ok => fotoQR.toBlob(ok, 'image/png'));
-    const nombre = fotoActual.toLowerCase().replace(/[^a-z0-9.\-]/g, '_') + '.png';
+    const {blob, nombre} = await pngFoto();
     const archivo = new File([blob], nombre, {type: 'image/png'});
     if (navigator.canShare && navigator.canShare({files: [archivo]})) {
       try { await navigator.share({files: [archivo]}); } catch (e) {}
@@ -2858,6 +2873,7 @@ var qrcode = function() {
   $('bGenerarCorreo').onclick = hacerFoto;
   $('correo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hacerFoto(); } });
   $('bCompartirCorreo').onclick = compartirFoto;
+  $('bDescargarCorreo').onclick = descargarFoto;
 
   // ===== Menú ☰: cambiar de herramienta (se recuerda en la dirección: #correo) =====
   const VISTAS = {lector: 'Leer y compartir código de barras', correo: 'Foto QR de correo'};
