@@ -2548,7 +2548,8 @@ var qrcode = function() {
   let alLeer = null, botonCamara = null, textoBotonCamara = '';
   async function parar() {
     if (flujo) flujo.getTracks().forEach(t => t.stop());
-    flujo = null; $('visor').style.display = 'none';
+    flujo = null; video.pause(); video.srcObject = null;   // suelta la cámara del todo
+    $('visor').style.display = 'none';
     if (botonCamara) botonCamara.textContent = textoBotonCamara;
     botonCamara = null; alLeer = null;
   }
@@ -2666,6 +2667,10 @@ var qrcode = function() {
     setTimeout(() => { boton.textContent = boton.dataset.texto; }, 1500);
   }
   const copiar = () => copiarTexto(entrada.value.trim(), $('bCopiar'));
+
+  // Apagar la cámara si se sale de la app, se bloquea el móvil o se cierra.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && flujo) { parar(); estado.textContent = ''; } });
+  addEventListener('pagehide', () => { if (flujo) parar(); });
 
   // App instalable y sin conexión: el «service worker» solo guarda los archivos de la app.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
