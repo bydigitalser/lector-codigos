@@ -60,11 +60,33 @@
   .opcion{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px;font-size:16px}
   .opcion input{width:24px;height:24px;min-height:0;margin:0}
   .opciones{display:flex;justify-content:center;gap:0 22px;flex-wrap:wrap}
+  /* Menú ☰ para cambiar de pantalla */
+  .cabecera{display:flex;align-items:center;gap:8px;margin:0 0 6px;position:relative}
+  .cabecera h1{flex:1 1 auto;margin:0}
+  #bMenu{flex:0 0 46px;width:46px;margin:0;padding:0;font-size:22px}
+  #menu{position:absolute;right:0;top:50px;z-index:10;background:#fff;border-radius:12px;
+        box-shadow:0 4px 18px rgba(0,0,0,.25);padding:6px;min-width:250px}
+  #menu button{text-align:left;padding:0 12px;margin:2px 0;background:#fff;color:#111;font-weight:500}
+  #menu button[aria-current="true"]{background:#e3edf9;color:#1a5fb4;font-weight:700}
+  /* Foto QR de correo: vista previa recortada en círculo, como en Google Contactos */
+  #fotoQR{display:none;width:min(70vw,300px);height:auto;margin:6px auto;border-radius:50%;
+          border:1px solid #ccc;background:#fff}
+  #correo{display:block;width:100%;min-height:46px;padding:10px;border:1px solid #999;border-radius:10px;font-size:18px}
+  #infoQR{color:#555;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
 <main>
-  <h1>Leer y compartir código de barras</h1>
+  <div class="cabecera">
+    <h1 id="titulo">Leer y compartir código de barras</h1>
+    <button class="sec" id="bMenu" title="Cambiar de herramienta" aria-label="Menú" aria-expanded="false">☰</button>
+    <div id="menu" hidden>
+      <button data-vista="lector">📷 Lector de códigos de barras</button>
+      <button data-vista="correo">👤 Foto QR de correo (Contactos)</button>
+    </div>
+  </div>
+
+  <section id="vistaLector">
 
   <button id="bEscanear">📷 Escanear con la cámara</button>
   <div id="visor">
@@ -121,6 +143,24 @@
       <button class="sec" id="bGenerar">Generar</button>
     </div>
   </div>
+  </section>
+
+  <section id="vistaCorreo" hidden>
+    <div class="caja">
+      <div class="etiqueta">Correo (o web) para la foto de perfil:</div>
+      <input id="correo" type="email" inputmode="email" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="nombre@dominio.es">
+      <button id="bGenerarCorreo">Generar foto</button>
+    </div>
+    <div class="caja">
+      <div id="vacioCorreo" style="color:#888;text-align:center;font-size:15px;padding:8px 0">
+        Aquí aparecerá la foto (se ve en círculo, como en Google Contactos)</div>
+      <canvas id="fotoQR"></canvas>
+      <div id="infoQR"></div>
+    </div>
+    <button id="bCompartirCorreo" disabled>Compartir / guardar PNG</button>
+    <div id="estadoCorreo" style="min-height:1.35em;color:#555;font-size:15px"></div>
+  </section>
 </main>
 
 <script>/*JsBarcode 3.11.6 - MIT License - https://github.com/lindell/JsBarcode*/
@@ -2706,6 +2746,137 @@ var qrcode = function() {
     const t = entrada.value.trim();
     if (t) dibujar(t, $('formato').value);
   };
+  // ===== Foto QR de correo para Google Contactos (antes generar.py) =====
+  // Google recorta la foto en círculo: el QR ocupa el cuadrado más grande que
+  // cabe dentro, el nombre (antes de la @) va arriba y «@dominio» abajo.
+  const LADO_FOTO = 1024, SEPARACION = 16;
+  const FUENTE_FOTO = '"Liberation Sans", Arial, Helvetica, sans-serif';
+
+  // Entre M, Q y H elige la que da menos módulos (cuadros más grandes);
+  // a igualdad, la corrección más alta.
+  function qrCorreo(texto) {
+    let mejor = null;
+    for (const nivel of ['M', 'Q', 'H']) {
+      const qr = qrcode(0, nivel); qr.addData(texto, 'Byte'); qr.make();
+      const n = qr.getModuleCount();
+      if (!mejor || n <= mejor.n) mejor = {qr, n, nivel};
+    }
+    return mejor;
+  }
+
+  function dentroCirculo([x0, y0, x1, y1], lado, holgura) {
+    const r = lado / 2 - holgura, c = lado / 2;
+    return [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].every(([x, y]) => (x - c) ** 2 + (y - c) ** 2 <= r * r);
+  }
+
+  // Caja del texto centrado en x; «abajo» = el texto acaba en y; si no, empieza en y.
+  function cajaTexto(ctx, texto, tam, x, y, abajo) {
+    ctx.font = 'bold ' + tam + 'px ' + FUENTE_FOTO;
+    ctx.textBaseline = 'alphabetic';
+    const m = ctx.measureText(texto), alto = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    const y0 = abajo ? y - alto : y;
+    return {caja: [x - m.width / 2, y0, x + m.width / 2, y0 + alto], base: y0 + m.actualBoundingBoxAscent};
+  }
+
+  function fuenteQueCabe(ctx, texto, x, y, abajo, lado, holgura, qrCaja, tamMax, tamMin) {
+    for (let tam = tamMax; tam >= tamMin; tam--) {
+      const r = cajaTexto(ctx, texto, tam, x, y, abajo), c = r.caja;
+      if (!dentroCirculo(c, lado, holgura)) continue;
+      if (c[2] > qrCaja[0] && c[0] < qrCaja[2] && c[3] > qrCaja[1] && c[1] < qrCaja[3]) continue;
+      return {tam, base: r.base};
+    }
+    return null;
+  }
+
+  function generarFoto(correo, lienzoFoto) {
+    const texto = correo.trim();
+    if (!texto) throw new Error('Escribe un correo.');
+    const {qr, n, nivel} = qrCorreo(texto);
+    const lado = LADO_FOTO, at = texto.indexOf('@');
+    const nombre = at < 0 ? '' : texto.slice(0, at), dominio = at < 0 ? texto : texto.slice(at);
+    const holgura = Math.max(4, Math.floor(lado * 0.004)), radio = lado / 2 - holgura;
+    const escalaTope = Math.max(1, Math.floor(radio / (n / 2 * Math.SQRT2)));
+    const tamMin = 11, tamMaxNombre = Math.max(tamMin, Math.floor(lado * 0.07)),
+          tamMaxDominio = Math.max(tamMin, Math.floor(lado * 0.045));
+    lienzoFoto.width = lado; lienzoFoto.height = lado;
+    const ctx = lienzoFoto.getContext('2d'), centro = lado / 2;
+    for (let esc = escalaTope; esc > 0; esc--) {
+      const negro = n * esc, izq = Math.floor((lado - negro) / 2), arriba = izq;
+      const qrCaja = [izq, arriba, izq + negro, arriba + negro];
+      if (!dentroCirculo([izq, arriba, izq + negro - 1, arriba + negro - 1], lado, holgura)) continue;
+      const techo = arriba - SEPARACION, suelo = arriba + negro + SEPARACION;
+      const pn = nombre ? fuenteQueCabe(ctx, nombre, centro, techo, true, lado, holgura, qrCaja, tamMaxNombre, tamMin)
+                        : {tam: 0};
+      const pd = fuenteQueCabe(ctx, dominio, centro, suelo, false, lado, holgura, qrCaja, tamMaxDominio, tamMin);
+      if (!pn || !pd) continue;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lado, lado);
+      ctx.fillStyle = '#000000';
+      for (let f = 0; f < n; f++)
+        for (let c = 0; c < n; c++)
+          if (qr.isDark(f, c)) ctx.fillRect(izq + c * esc, arriba + f * esc, esc, esc);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      if (nombre) { ctx.font = 'bold ' + pn.tam + 'px ' + FUENTE_FOTO; ctx.fillText(nombre, centro, pn.base); }
+      ctx.font = 'bold ' + pd.tam + 'px ' + FUENTE_FOTO; ctx.fillText(dominio, centro, pd.base);
+      return {nivel, n, esc, aGoogle: Math.round(esc * 500 / lado * 10) / 10};
+    }
+    throw new Error('El correo es demasiado largo para caber con el QR dentro del círculo.');
+  }
+
+  let fotoActual = null;
+  const fotoQR = $('fotoQR'), estadoCorreo = $('estadoCorreo');
+  function hacerFoto() {
+    const correo = $('correo').value.trim();
+    try {
+      const info = generarFoto(correo, fotoQR);
+      fotoActual = correo;
+      fotoQR.style.display = 'block'; $('vacioCorreo').style.display = 'none';
+      $('bCompartirCorreo').disabled = false;
+      $('infoQR').textContent = 'QR ' + info.n + '×' + info.n + ' módulos, corrección ' + info.nivel +
+                                ', ' + info.esc + ' px por módulo';
+      estadoCorreo.textContent = info.aGoogle < 4
+        ? 'Aviso: los cuadros quedan pequeños tras la compresión de Google.' : 'Listo.';
+    } catch (e) {
+      fotoActual = null; $('bCompartirCorreo').disabled = true;
+      fotoQR.style.display = 'none'; $('vacioCorreo').style.display = 'block'; $('infoQR').textContent = '';
+      estadoCorreo.textContent = e.message.startsWith('code length overflow')
+        ? 'Ese texto es demasiado largo para un código QR.' : e.message;
+    }
+  }
+  async function compartirFoto() {
+    if (!fotoActual) return;
+    const blob = await new Promise(ok => fotoQR.toBlob(ok, 'image/png'));
+    const nombre = fotoActual.toLowerCase().replace(/[^a-z0-9.\-]/g, '_') + '.png';
+    const archivo = new File([blob], nombre, {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [archivo]})) {
+      try { await navigator.share({files: [archivo]}); } catch (e) {}
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = nombre; a.click();
+      estadoCorreo.textContent = 'Se ha descargado ' + nombre + '.';
+    }
+  }
+  $('bGenerarCorreo').onclick = hacerFoto;
+  $('correo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hacerFoto(); } });
+  $('bCompartirCorreo').onclick = compartirFoto;
+
+  // ===== Menú ☰: cambiar de herramienta (se recuerda en la dirección: #correo) =====
+  const VISTAS = {lector: 'Leer y compartir código de barras', correo: 'Foto QR de correo'};
+  function mostrarVista(v) {
+    if (!VISTAS[v]) v = 'lector';
+    if (v !== 'lector' && flujo) { parar(); estado.textContent = ''; }
+    $('vistaLector').hidden = v !== 'lector'; $('vistaCorreo').hidden = v !== 'correo';
+    $('titulo').textContent = VISTAS[v];
+    document.querySelectorAll('#menu button').forEach(b => b.setAttribute('aria-current', b.dataset.vista === v));
+    history.replaceState(null, '', v === 'lector' ? location.pathname : '#' + v);
+  }
+  const cerrarMenu = () => { $('menu').hidden = true; $('bMenu').setAttribute('aria-expanded', 'false'); };
+  $('bMenu').onclick = e => {
+    e.stopPropagation();
+    const abrir = $('menu').hidden; $('menu').hidden = !abrir; $('bMenu').setAttribute('aria-expanded', abrir);
+  };
+  document.querySelectorAll('#menu button').forEach(b => b.onclick = () => { mostrarVista(b.dataset.vista); cerrarMenu(); });
+  document.addEventListener('click', e => { if (!$('menu').contains(e.target)) cerrarMenu(); });
+  mostrarVista(location.hash.slice(1));
 }
 </script>
 </body>

@@ -26,6 +26,8 @@ Una página web de un solo archivo (`index.html`) que:
 
 También permite **escribir un código a mano** y generarlo.
 
+Con el menú **☰** (arriba a la derecha) se cambia a **Foto QR de correo**: escribe un correo y crea la foto de perfil de 1024 px para Google Contactos, con el QR lo más grande posible dentro del círculo, el nombre arriba y «@dominio» abajo (es la misma lógica que `~/proyectos/qr-generator/generar.py`). Se abre directamente con la dirección `…/lector-codigos/#correo`.
+
 ## 3. Archivos
 
 | Archivo | Qué es |
