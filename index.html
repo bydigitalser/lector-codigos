@@ -133,6 +133,7 @@
     <div class="fila">
       <select id="formato" aria-label="Formato del código">
         <option value="CODE128">Code 128</option>
+        <option value="GS1">EAN-128 (GS1-128)</option>
         <option value="EAN13">EAN-13</option>
         <option value="EAN8">EAN-8</option>
         <option value="CODE39">Code 39</option>
@@ -2480,6 +2481,7 @@ var qrcode = function() {
 
   const MAPA = {code_128:'CODE128', ean_13:'EAN13', ean_8:'EAN8', code_39:'CODE39',
                 upc_a:'UPC', upc_e:'UPCE', itf:'ITF', codabar:'codabar', qr_code:'QR'};
+  const NOMBRE = {QR: 'código QR', GS1: 'EAN-128', UPCE: 'UPC-E', codabar: 'Codabar'};
   // Se leen pero no se pueden redibujar igual: se deja el texto para copiarlo o generarlo de otra forma.
   const SOLO_LEER = {data_matrix:'DataMatrix', pdf417:'PDF417', aztec:'Aztec', code_93:'Code 93'};
 
@@ -2532,16 +2534,95 @@ var qrcode = function() {
     if (verAhora) ponerTexto(texto, zona, n * m, lado, zona);
   }
 
+  // ---------- EAN-128 / GS1-128 ----------
+  // Es un Code 128 con un carácter invisible FNC1 al principio, que indica «datos GS1»,
+  // y datos en bloques: identificador de aplicación (AI) + valor, p. ej. (00) SSCC, (10) lote.
+  // Los AI de longitud fija no necesitan separador; los variables, un FNC1 detrás (salvo el último).
+  const FNC1 = String.fromCharCode(207);   // FNC1 para JsBarcode
+  const GS = '\x1d';                        // separador que devuelven los lectores
+  function largoAI(t) {                     // cuántas cifras tiene el AI que empieza en t
+    const d2 = t.slice(0, 2);
+    if (/^(23|24|25|40|41|42|43)$/.test(d2)) return 3;
+    if (/^(31|32|33|34|35|36|39|70|71|72|80|81|82)$/.test(d2)) return 4;
+    return 2;
+  }
+  function largoFijo(ai) {                  // longitud del valor si es fija; null si es variable
+    const d2 = ai.slice(0, 2);
+    if (d2 === '00') return 18;
+    if (/^0[1-3]$/.test(d2)) return 14;
+    if (d2 === '04') return 16;
+    if (/^1[1-9]$/.test(d2)) return 6;
+    if (d2 === '20') return 2;
+    if (/^3[1-6]$/.test(d2)) return 6;
+    if (d2 === '41') return 13;
+    return null;
+  }
+  // Acepta «(00)123…(10)LOTE», o los datos tal cual («00123…», con separadores GS).
+  function leerGS1(texto) {
+    let t = texto.trim().replace(/^\]C1/, '');
+    const bloques = [];
+    if (t.startsWith('(')) {
+      const re = /\((\d{2,4})\)([^(]*)/g; let m, usado = 0;
+      while ((m = re.exec(t))) { bloques.push({ai: m[1], valor: m[2].trim()}); usado += m[0].length; }
+      if (usado !== t.length || !bloques.length) return null;
+    } else {
+      t = t.replace(new RegExp('^' + GS + '+'), '');
+      while (t.length) {
+        if (!/^\d{2}/.test(t)) return null;
+        const ai = t.slice(0, largoAI(t)); t = t.slice(ai.length);
+        if (!/^\d+$/.test(ai)) return null;
+        const n = largoFijo(ai);
+        let valor;
+        if (n) { valor = t.slice(0, n); t = t.slice(n); }
+        else { const fin = t.indexOf(GS); valor = fin < 0 ? t : t.slice(0, fin); t = fin < 0 ? '' : t.slice(fin); }
+        t = t.replace(new RegExp('^' + GS + '+'), '');
+        bloques.push({ai, valor});
+      }
+    }
+    for (const b of bloques) {
+      const n = largoFijo(b.ai);
+      if (!b.valor || b.valor.length > 90 || (n && (b.valor.length !== n || !/^\d+$/.test(b.valor)))) return null;
+      if (/[^\x20-\x7E]/.test(b.valor)) return null;
+    }
+    return bloques.length ? bloques : null;
+  }
+  const humanoGS1 = bloques => bloques.map(b => '(' + b.ai + ')' + b.valor).join('');
+  const datosGS1 = bloques => bloques.map((b, i) =>
+    b.ai + b.valor + (!largoFijo(b.ai) && i < bloques.length - 1 ? FNC1 : '')).join('');
+  function digitoGS1(cifras) {              // dígito de control GS1 (módulo 10)
+    let suma = 0;
+    for (let i = 0; i < cifras.length; i++) suma += +cifras[cifras.length - 1 - i] * (i % 2 ? 1 : 3);
+    return (10 - suma % 10) % 10;
+  }
+  // ¿Un Code 128 leído con la cámara es en realidad un EAN-128?
+  function pareceGS1(raw) {
+    if (raw.startsWith(']C1') || raw.includes(GS)) return !!leerGS1(raw);
+    const b = leerGS1(raw);
+    if (!b) return false;
+    // Sin marcas, solo si empieza por un SSCC (00) o GTIN (01/02) con dígito de control correcto.
+    const v = b[0].valor;
+    return /^(00|01|02)$/.test(b[0].ai) && +v.slice(-1) === digitoGS1(v.slice(0, -1));
+  }
+
   // Código de barras: barras con JsBarcode y el número lo pone ponerTexto().
   const MARGEN = 60, ALTO = 140;          // margen blanco (zona de silencio) y alto de barras
   function dibujarBarras(texto, formato) {
     const opciones = {format: formato, width: 3, height: ALTO, margin: MARGEN, flat: true,
                       background: '#ffffff', lineColor: '#000000', displayValue: false};
-    JsBarcode(lienzo, texto, opciones);
+    let datosCodigo = texto, visible = null;
+    if (formato === 'GS1') {
+      const bloques = leerGS1(texto);
+      if (!bloques) throw new Error('No es un EAN-128 válido');
+      opciones.format = 'CODE128'; opciones.ean128 = true;   // añade el FNC1 inicial
+      datosCodigo = datosGS1(bloques); visible = humanoGS1(bloques);
+    }
+    JsBarcode(lienzo, datosCodigo, opciones);
     if (!verAhora) return;
-    // Texto real del código (en EAN/UPC incluye el dígito de control si no se escribió)
-    const datos = {}; JsBarcode(datos, texto, opciones);
-    const visible = datos.encodings.map(e => e.text).join('') || texto;
+    if (!visible) {
+      // Texto real del código (en EAN/UPC incluye el dígito de control si no se escribió)
+      const datos = {}; JsBarcode(datos, texto, opciones);
+      visible = datos.encodings.map(e => e.text).join('') || texto;
+    }
     ponerTexto(visible, MARGEN, lienzo.width - 2 * MARGEN, MARGEN + ALTO, MARGEN);
   }
 
@@ -2580,14 +2661,14 @@ var qrcode = function() {
       lienzo.style.display = 'block'; $('vacio').style.display = 'none';
       $('bCompartir').disabled = false;
       estado.textContent = segundo ? 'Listo: 2 códigos en una imagen'
-                                   : 'Listo: ' + (formato === 'QR' ? 'código QR' : formato);
+                                   : 'Listo: ' + (NOMBRE[formato] || formato);
     } catch (e) {
       actual = null;
       $('bCompartir').disabled = true;
       $('filaSegundo').hidden = true; $('opcionVer2').hidden = true;
       lienzo.style.display = 'none'; $('vacio').style.display = 'block';
       estado.textContent = formato === 'QR' ? 'Ese texto es demasiado largo para un código QR.'
-                                           : 'Ese código no es válido para el formato ' + formato + '.';
+                                           : 'Ese código no es válido para el formato ' + (NOMBRE[formato] || formato) + '.';
     }
   }
 
@@ -2682,7 +2763,9 @@ var qrcode = function() {
               ': no se puede redibujar igual. Está en la casilla para copiarlo o generarlo como QR o Code 128.';
             return;
           }
-          hacer(r[0].rawValue, MAPA[r[0].format] || 'CODE128');
+          let texto = r[0].rawValue, formato = MAPA[r[0].format] || 'CODE128';
+          if (formato === 'CODE128' && pareceGS1(texto)) { texto = humanoGS1(leerGS1(texto)); formato = 'GS1'; }
+          hacer(texto, formato);
           return;
         }
       } catch (e) {}

@@ -20,7 +20,7 @@ Los códigos 1D necesitan una **zona de silencio**: un margen blanco a cada lado
 Una página web de un solo archivo (`index.html`) que:
 
 1. **Escanea** el código con la cámara trasera, con un recuadro y una línea roja para apuntar.
-2. **Detecta el formato** (Code 128, EAN-13, EAN-8, Code 39, UPC-A, ITF y código QR).
+2. **Detecta el formato** (Code 128, EAN-128/GS1-128, EAN-13, EAN-8, Code 39, UPC-A, UPC-E, ITF, Codabar y código QR). El EAN-128 se redibuja con su carácter FNC1 inicial y los datos entre paréntesis debajo.
 3. **Redibuja** el código en blanco y negro puro, con **margen blanco en los 4 lados** y el número debajo.
 4. **Comparte** el código como imagen PNG o JPG, con el menú de compartir de Android (WhatsApp, correo, etc.).
 
