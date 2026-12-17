@@ -138,6 +138,8 @@
         <option value="CODE39">Code 39</option>
         <option value="UPC">UPC-A</option>
         <option value="ITF">ITF</option>
+        <option value="UPCE">UPC-E</option>
+        <option value="codabar">Codabar</option>
         <option value="QR">Código QR</option>
       </select>
       <button class="sec" id="bGenerar">Generar</button>
@@ -2477,7 +2479,9 @@ var qrcode = function() {
   let flujo = null, actual = null;
 
   const MAPA = {code_128:'CODE128', ean_13:'EAN13', ean_8:'EAN8', code_39:'CODE39',
-                upc_a:'UPC', itf:'ITF', qr_code:'QR'};
+                upc_a:'UPC', upc_e:'UPCE', itf:'ITF', codabar:'codabar', qr_code:'QR'};
+  // Se leen pero no se pueden redibujar igual: se deja el texto para copiarlo o generarlo de otra forma.
+  const SOLO_LEER = {data_matrix:'DataMatrix', pdf417:'PDF417', aztec:'Aztec', code_93:'Code 93'};
 
   // Texto debajo del código, tan grande como el ancho del código (máx. 90 px).
   // Si con 24 px sigue sin caber, se reparte en varias líneas.
@@ -2597,6 +2601,35 @@ var qrcode = function() {
     botonCamara = null; alLeer = null;
   }
 
+  // Cámara en alta resolución (las barras finas necesitan píxeles) y con enfoque continuo.
+  async function pedirCamara(eleccion) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({video: {...eleccion,
+        width: {ideal: 1920}, height: {ideal: 1080}}});
+    } catch (e) {
+      return await navigator.mediaDevices.getUserMedia({video: eleccion});
+    }
+  }
+  async function enfocar(pista) {
+    try {
+      const c = pista.getCapabilities ? pista.getCapabilities() : {};
+      if (c.focusMode && c.focusMode.includes('continuous'))
+        await pista.applyConstraints({advanced: [{focusMode: 'continuous'}]});
+    } catch (e) {}
+  }
+  // Cámara trasera principal: en Chrome para Android se llaman «camera2 N, facing back»
+  // y la principal suele ser la de número más bajo.
+  async function camaraPrincipal() {
+    try {
+      const traseras = (await navigator.mediaDevices.enumerateDevices())
+        .filter(d => d.kind === 'videoinput' && /back|trasera|rear|environment/i.test(d.label));
+      if (traseras.length < 2) return null;
+      const num = d => { const m = d.label.match(/camera2?\s*(\d+)/i); return m ? +m[1] : 99; };
+      traseras.sort((a, b) => num(a) - num(b));
+      return traseras[0].deviceId;
+    } catch (e) { return null; }
+  }
+
   async function abrirCamara(boton, textoParar, alLeerCodigo) {
     if (flujo) { const mismo = boton === botonCamara; await parar(); if (mismo) return; }
     if (!('BarcodeDetector' in window)) {
@@ -2604,16 +2637,37 @@ var qrcode = function() {
       return;
     }
     try {
-      flujo = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      flujo = await pedirCamara({facingMode: {ideal: 'environment'}});
+      // Con varias cámaras traseras, Chrome puede abrir la gran angular (enfoca mal de cerca):
+      // se cambia a la principal si se puede identificar.
+      const principal = await camaraPrincipal();
+      const actualId = flujo.getVideoTracks()[0].getSettings().deviceId;
+      if (principal && principal !== actualId) {
+        flujo.getTracks().forEach(t => t.stop());
+        flujo = await pedirCamara({deviceId: {exact: principal}});
+      }
     } catch (e) {
+      flujo = null;
       estado.textContent = 'No se pudo abrir la cámara (¿permiso denegado?).';
       return;
     }
+    await enfocar(flujo.getVideoTracks()[0]);
     video.srcObject = flujo; $('visor').style.display = 'block';
     await video.play();
     botonCamara = boton; textoBotonCamara = boton.textContent; boton.textContent = textoParar;
     alLeer = alLeerCodigo;
-    const detector = new BarcodeDetector({formats: Object.keys(MAPA)});
+    // Solo los formatos que el lector de este móvil admite de verdad.
+    let formatos = [...Object.keys(MAPA), ...Object.keys(SOLO_LEER)];
+    try {
+      const admitidos = await BarcodeDetector.getSupportedFormats();
+      formatos = formatos.filter(f => admitidos.includes(f));
+    } catch (e) {}
+    if (!formatos.length) {
+      await parar();
+      estado.textContent = 'Este móvil no trae lector de códigos integrado. Usa otro móvil o escribe el código a mano.';
+      return;
+    }
+    const detector = new BarcodeDetector({formats: formatos});
     const bucle = async () => {
       if (!flujo) return;
       try {
@@ -2622,6 +2676,12 @@ var qrcode = function() {
           if (navigator.vibrate) navigator.vibrate(80);
           const hacer = alLeer;
           await parar();
+          if (SOLO_LEER[r[0].format]) {
+            $('entrada').value = r[0].rawValue; ajustarAlto();
+            estado.textContent = 'Leído un código ' + SOLO_LEER[r[0].format] +
+              ': no se puede redibujar igual. Está en la casilla para copiarlo o generarlo como QR o Code 128.';
+            return;
+          }
           hacer(r[0].rawValue, MAPA[r[0].format] || 'CODE128');
           return;
         }
